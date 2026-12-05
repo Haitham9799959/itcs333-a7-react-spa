@@ -1,13 +1,114 @@
-// ITCS333 A7 starter — root component.
-// Build your app here (or split into components in src/components/).
-// The API base is /api/items (mocked in tests and in dev via src/mocks).
+import { useState, useEffect } from 'react';
+import ItemList from './components/ItemList';
+import ItemDetails from './components/ItemDetails';
+import AddItemForm from './components/AddItemForm';
 
-export default function App() {
+function App() {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [selectedItem, setSelectedItem] = useState(null);
+
+  // Fetch items from the API
+  async function getItems() {
+    try {
+      setLoading(true);
+      setError('');
+
+      const response = await fetch('/api/items');
+
+      if (response.status !== 200) {
+        throw new Error('Failed to load items');
+      }
+
+      const data = await response.json();
+      setItems(data);
+
+    } catch (error) {
+      setError('Error loading items. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Load items when the component starts
+  useEffect(() => {
+    getItems();
+  }, []);
+
+  // Add a new item
+  async function addItem(name) {
+    try {
+      setError('');
+
+      const response = await fetch('/api/items', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ name: name })
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to add item');
+      }
+
+      const newItem = await response.json();
+
+      // Refresh the list
+      const listResponse = await fetch('/api/items');
+
+      if (!listResponse.ok) {
+        throw new Error('Failed to refresh items');
+      }
+
+      const updatedItems = await listResponse.json();
+
+      // Include the new item if it is not already in the list
+      const exists = updatedItems.some(
+        item => item.id === newItem.id
+      );
+
+      if (!exists) {
+        updatedItems.push(newItem);
+      }
+
+      setItems(updatedItems);
+
+    } catch (error) {
+      setError('Error adding item. Please try again.');
+    }
+  }
+
   return (
     <div>
       <h1>Items</h1>
-      {/* TODO: list view, detail view, add-form, loading & error states */}
-      <p>TODO: implement the Items app (see README).</p>
+
+      {loading && <p role="status">Loading items...</p>}
+
+      {error && <p>{error}</p>}
+
+      {!loading && !error && (
+        <>
+          {selectedItem ? (
+            <ItemDetails
+              item={selectedItem}
+              onBack={() => setSelectedItem(null)}
+            />
+          ) : (
+            <>
+              <ItemList
+                items={items}
+                onSelect={setSelectedItem}
+              />
+
+              <AddItemForm onAdd={addItem} />
+            </>
+          )}
+        </>
+      )}
     </div>
   );
 }
+
+export default App;
